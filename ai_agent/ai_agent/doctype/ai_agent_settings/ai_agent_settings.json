@@ -1,10 +1,11 @@
 {
   "fields": [
     {
-      "label": "Enable cloud document analysis",
+      "label": "Enable Part List cloud analysis",
       "fieldtype": "Check",
       "default": "0",
-      "fieldname": "enabled"
+      "fieldname": "enabled",
+      "description": "Quotation attachment AI is suspended pending confirmation."
     },
     {
       "label": "Vision-capable OpenAI model",
@@ -17,11 +18,12 @@
       "fieldname": "api_key"
     },
     {
-      "label": "Allowed roles (one per line)",
+      "label": "Quotation AI roles (suspended)",
       "fieldtype": "Small Text",
       "description": "Users also need access to each quotation, attachment and selected Item. No permissions are elevated.",
       "default": "Sales User\nSales Manager\nSystem Manager",
-      "fieldname": "allowed_roles"
+      "fieldname": "allowed_roles",
+      "hidden": 1
     },
     {
       "fieldname": "part_list_roles",

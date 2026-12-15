@@ -8,10 +8,12 @@ import mimetypes
 import frappe
 import requests
 
+from ai_agent.feature_flags import QuotationAISuspended, require_quotation_ai
 from ai_agent.matching import find_candidates, rank_candidate, search_terms
 
 
 def require_ai_role(user=None):
+	require_quotation_ai()
 	user = user or frappe.session.user
 	if user == "Guest":
 		raise frappe.PermissionError
@@ -175,13 +177,17 @@ def analyze(analysis_name, user):
 		analysis.status = "Ready"
 		analysis.flags.ai_agent_write = True
 		analysis.save()
-	except Exception:
+	except Exception as exc:
 		frappe.db.rollback()
 		# Avoid logging raw provider responses or document contents.
 		analysis = frappe.get_doc("AI Attachment Analysis", analysis_name)
 		analysis.status = "Failed"
 		analysis.error_message = (
-			"Analysis failed. Check provider settings, attachment format and size, then start a new analysis."
+			str(exc)
+			if isinstance(exc, QuotationAISuspended)
+			else (
+				"Analysis failed. Check provider settings, attachment format and size, then start a new analysis."
+			)
 		)
 		analysis.db_set({"status": analysis.status, "error_message": analysis.error_message})
 	frappe.db.commit()
@@ -189,6 +195,7 @@ def analyze(analysis_name, user):
 
 @frappe.whitelist()
 def result(name):
+	require_quotation_ai()
 	analysis = frappe.get_doc("AI Attachment Analysis", name)
 	analysis.check_permission("read")
 	quotation(analysis.quotation)
@@ -243,6 +250,7 @@ def apply(name, selections):
 
 @frappe.whitelist()
 def candidates(name, text):
+	require_quotation_ai()
 	analysis = frappe.get_doc("AI Attachment Analysis", name)
 	analysis.check_permission("read")
 	quotation(analysis.quotation)

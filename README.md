@@ -2,7 +2,11 @@
 
 Ai agent help system user
 
-### Quotation document analysis
+**Current scope: Part List AI is active. Quotation attachment AI is suspended pending approval.**
+The quotation button and review actions are hidden, server actions are blocked, and queued
+quotation jobs cannot call the provider. Existing quotation analyses are retained.
+
+### Quotation document analysis (suspended)
 
 The app adds **Read Project Attachments** to saved draft Quotations. Select up to five
 PDF/PNG/JPG attachments (20 MB combined) to extract product requests and drawing references

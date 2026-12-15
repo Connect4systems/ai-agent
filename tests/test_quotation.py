@@ -53,13 +53,17 @@ class PermissionTests(unittest.TestCase):
 	def test_no_item_read_permission_returns_no_suggestions(self):
 		from ai_agent import matching
 
-		with patch.object(matching.frappe, "has_permission", return_value=False, create=True), patch.object(
-			matching.frappe, "get_list", create=True
-		) as query:
+		with (
+			patch.object(matching.frappe, "has_permission", return_value=False, create=True),
+			patch.object(matching.frappe, "get_list", create=True) as query,
+		):
 			self.assertEqual(matching.find_candidates("chair A2501"), [])
 			query.assert_not_called()
 
 	def setUp(self):
+		feature = patch("ai_agent.feature_flags.QUOTATION_AI_ENABLED", True)
+		feature.start()
+		self.addCleanup(feature.stop)
 		self.settings = types.SimpleNamespace(allowed_roles="Sales User")
 		self.context = patch.multiple(
 			workflow.frappe,
@@ -97,6 +101,39 @@ class PermissionTests(unittest.TestCase):
 			with self.assertRaises(ValueError):
 				workflow.checked_file("Q-1", "FILE-1")
 		doc.check_permission.assert_called_once_with("read")
+
+
+class QuotationSuspensionTests(unittest.TestCase):
+	def test_all_public_quotation_actions_are_blocked(self):
+		from ai_agent import matching
+		from ai_agent.feature_flags import QuotationAISuspended
+
+		actions = [
+			lambda: workflow.attachments("Q-1"),
+			lambda: workflow.start("Q-1", []),
+			lambda: workflow.result("A-1"),
+			lambda: workflow.candidates("A-1", "Chair"),
+			lambda: workflow.apply("A-1", []),
+			lambda: matching.review("A-1"),
+		]
+		with patch.object(frappe, "get_doc", create=True) as load:
+			for action in actions:
+				with self.assertRaises(QuotationAISuspended):
+					action()
+			load.assert_not_called()
+
+	def test_queued_quotation_job_cannot_call_provider(self):
+		analysis = Mock()
+		with (
+			patch.multiple(
+				frappe, create=True, set_user=Mock(), get_doc=Mock(return_value=analysis), db=Mock()
+			),
+			patch.object(workflow.requests, "post", create=True) as post,
+		):
+			workflow.analyze("A-1", "sales@example.com")
+			post.assert_not_called()
+			self.assertEqual(analysis.status, "Failed")
+			self.assertIn("suspended", analysis.error_message)
 
 
 if __name__ == "__main__":

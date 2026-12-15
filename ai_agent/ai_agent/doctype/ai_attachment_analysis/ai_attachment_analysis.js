@@ -1,5 +1,10 @@
 frappe.ui.form.on("AI Attachment Analysis", {
 	refresh(frm) {
+		if (!frappe.boot.ai_agent_quotation_ai_enabled) {
+			frm.remove_custom_button(__("Review Products"));
+			frm.set_intro(__("Quotation attachment AI is suspended. Part List AI remains available."), "yellow");
+			return;
+		}
 		if (["Queued", "Running"].includes(frm.doc.status)) {
 			frm.add_custom_button(__("Check Progress"), () => frm.reload_doc());
 		}

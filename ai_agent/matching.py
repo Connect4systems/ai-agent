@@ -74,8 +74,10 @@ def find_candidates(text):
 
 @frappe.whitelist()
 def review(name):
+	from ai_agent.feature_flags import require_quotation_ai
 	from ai_agent.quotation import quotation
 
+	require_quotation_ai()
 	analysis = frappe.get_doc("AI Attachment Analysis", name)
 	analysis.check_permission("read")
 	quotation(analysis.quotation)
