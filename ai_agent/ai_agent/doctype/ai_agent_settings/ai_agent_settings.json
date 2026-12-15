@@ -1,0 +1,53 @@
+{
+  "fields": [
+    {
+      "label": "Enable cloud document analysis",
+      "fieldtype": "Check",
+      "default": "0",
+      "fieldname": "enabled"
+    },
+    {
+      "label": "Vision-capable OpenAI model",
+      "fieldtype": "Data",
+      "fieldname": "model"
+    },
+    {
+      "label": "OpenAI API Key",
+      "fieldtype": "Password",
+      "fieldname": "api_key"
+    },
+    {
+      "label": "Allowed roles (one per line)",
+      "fieldtype": "Small Text",
+      "description": "Users also need access to each quotation, attachment and selected Item. No permissions are elevated.",
+      "default": "Sales User\nSales Manager\nSystem Manager",
+      "fieldname": "allowed_roles"
+    },
+    {
+      "fieldname": "part_list_roles",
+      "label": "Part List AI roles (one per line)",
+      "fieldtype": "Small Text",
+      "default": "Technical\nPM\nSystem Manager",
+      "description": "Users also need write access to the draft Part List and read access to its workbook, palettes and colors."
+    }
+  ],
+  "name": "AI Agent Settings",
+  "doctype": "DocType",
+  "permissions": [
+    {
+      "write": 1,
+      "create": 1,
+      "read": 1,
+      "role": "System Manager"
+    }
+  ],
+  "module": "Ai Agent",
+  "field_order": [
+    "enabled",
+    "model",
+    "api_key",
+    "allowed_roles",
+    "part_list_roles"
+  ],
+  "issingle": 1
+}

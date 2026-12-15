@@ -1,0 +1,100 @@
+{
+  "doctype": "DocType",
+  "name": "AI Part List Analysis",
+  "module": "Ai Agent",
+  "autoname": "hash",
+  "track_changes": 1,
+  "field_order": [
+    "part_list",
+    "source_file",
+    "source_hash",
+    "status",
+    "result_json",
+    "decisions_json",
+    "usage_json",
+    "error_message"
+  ],
+  "fields": [
+    {
+      "fieldname": "part_list",
+      "fieldtype": "Link",
+      "options": "Part List",
+      "label": "Part List",
+      "reqd": 1,
+      "read_only": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "source_file",
+      "fieldtype": "Link",
+      "options": "File",
+      "label": "Source workbook",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "source_hash",
+      "fieldtype": "Data",
+      "label": "Source fingerprint",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Queued\nRunning\nReady\nApplied\nFailed",
+      "read_only": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "result_json",
+      "fieldtype": "Code",
+      "options": "JSON",
+      "label": "Suggested Mapping",
+      "read_only": 1
+    },
+    {
+      "fieldname": "decisions_json",
+      "fieldtype": "Code",
+      "options": "JSON",
+      "label": "Approved Import",
+      "read_only": 1
+    },
+    {
+      "fieldname": "usage_json",
+      "fieldtype": "Code",
+      "options": "JSON",
+      "label": "AI Usage",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error_message",
+      "fieldtype": "Small Text",
+      "label": "Error",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Technical",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "if_owner": 1
+    },
+    {
+      "role": "PM",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "if_owner": 1
+    },
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1
+    }
+  ]
+}

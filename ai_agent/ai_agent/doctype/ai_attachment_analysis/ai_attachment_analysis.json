@@ -1,0 +1,90 @@
+{
+    "autoname":  "hash",
+    "track_changes":  1,
+    "fields":  [
+                   {
+                       "fieldname":  "quotation",
+                       "label":  "Quotation",
+                       "read_only":  1,
+                       "fieldtype":  "Link",
+                       "options":  "Quotation",
+                       "reqd":  1
+                   },
+                   {
+                       "fieldname":  "status",
+                       "label":  "Status",
+                       "read_only":  1,
+                       "in_list_view":  1,
+                       "fieldtype":  "Select",
+                       "options":  "Queued\nRunning\nReady\nApplied\nFailed"
+                   },
+                   {
+                       "fieldname":  "files_json",
+                       "label":  "Attachments",
+                       "read_only":  1,
+                       "hidden":  1,
+                       "fieldtype":  "Code",
+                       "options":  "JSON"
+                   },
+                   {
+                       "label":  "Extracted Products",
+                       "fieldtype":  "Code",
+                       "read_only":  1,
+                       "options":  "JSON",
+                       "fieldname":  "result_json"
+                   },
+                   {
+                       "label":  "Review Decisions",
+                       "fieldtype":  "Code",
+                       "read_only":  1,
+                       "options":  "JSON",
+                       "fieldname":  "decisions_json"
+                   },
+                   {
+                       "label":  "Provider Usage",
+                       "fieldtype":  "Code",
+                       "read_only":  1,
+                       "options":  "JSON",
+                       "fieldname":  "usage_json"
+                   },
+                   {
+                       "label":  "Error",
+                       "fieldtype":  "Small Text",
+                       "read_only":  1,
+                       "fieldname":  "error_message"
+                   }
+               ],
+    "module":  "Ai Agent",
+    "name":  "AI Attachment Analysis",
+    "field_order":  [
+                        "quotation",
+                        "status",
+                        "files_json",
+                        "result_json",
+                        "decisions_json",
+                        "usage_json",
+                        "error_message"
+                    ],
+    "permissions":  [
+                        {
+                            "if_owner":  1,
+                            "write":  1,
+                            "create":  1,
+                            "read":  1,
+                            "role":  "Sales User"
+                        },
+                        {
+                            "write":  1,
+                            "create":  1,
+                            "read":  1,
+                            "role":  "Sales Manager"
+                        },
+                        {
+                            "write":  1,
+                            "create":  1,
+                            "read":  1,
+                            "role":  "System Manager"
+                        }
+                    ],
+    "doctype":  "DocType"
+}

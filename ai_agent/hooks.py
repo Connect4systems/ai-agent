@@ -5,6 +5,17 @@ app_description = "Ai agent help system user"
 app_email = "info@connect4systems.com"
 app_license = "mit"
 
+after_install = "ai_agent.install.sync_client_scripts"
+after_migrate = "ai_agent.install.sync_client_scripts"
+has_permission = {
+	"AI Attachment Analysis": "ai_agent.quotation.analysis_permission",
+	"AI Part List Analysis": "ai_agent.part_list.permission",
+}
+permission_query_conditions = {
+	"AI Attachment Analysis": "ai_agent.quotation.analysis_query",
+	"AI Part List Analysis": "ai_agent.part_list.query",
+}
+
 # Apps
 # ------------------
 
