@@ -10,6 +10,66 @@ from test_quotation import frappe
 from ai_agent import part_list
 
 
+class MaterialSelectionTests(unittest.TestCase):
+	def test_color_is_optional_under_existing_part_list_rules(self):
+		from ai_agent.material_selection import validate_choices
+
+		validate_choices({"sections": [{"table": "panel_materials", "color_palette": "LPL"}]})
+
+	def test_excel_palette_column_does_not_replace_user_selection(self):
+		from ai_agent.material_selection import validate_choices
+
+		with patch.object(frappe, "throw", side_effect=ValueError, create=True):
+			with self.assertRaises(ValueError):
+				validate_choices(
+					{
+						"sections": [
+							{
+								"table": "metal_material",
+								"mapping": {"color_palette": 4},
+								"base_color": "Black",
+							}
+						]
+					}
+				)
+
+	def test_explicit_palette_and_color_are_accepted(self):
+		from ai_agent.material_selection import validate_choices
+
+		validate_choices(
+			{
+				"sections": [
+					{"table": "panel_materials", "color_palette": "LPL", "base_color": "White"},
+					{"table": "Skip"},
+					{"table": "accessorise_table"},
+				]
+			}
+		)
+
+	def test_review_removes_inherited_material_choices(self):
+		from ai_agent.material_selection import review
+
+		data = {
+			"config": {
+				"sections": [
+					{
+						"table": "panel_materials",
+						"color_palette": "LPL",
+						"base_color": "White",
+						"mapping": {"part_name": 0, "color_palette": 4},
+					}
+				]
+			}
+		}
+		with patch.object(part_list, "review", return_value=data):
+			result = review("ANALYSIS-1")
+		section = result["config"]["sections"][0]
+		self.assertNotIn("color_palette", section)
+		self.assertNotIn("base_color", section)
+		self.assertNotIn("color_palette", section["mapping"])
+		self.assertEqual(section["mapping"]["part_name"], 0)
+
+
 class MappingTests(unittest.TestCase):
 	def test_missing_palette_stops_accessories_only_preview(self):
 		from ai_agent.part_list_review import require_palettes

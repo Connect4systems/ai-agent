@@ -33,7 +33,12 @@ workbook. AI suggests one workbook sheet, section ranges and column mappings; it
 the imported numbers. **View AI Imports** returns to previous analyses.
 
 On **AI Part List Analysis**, use **Review Mapping and Rows** to edit destinations, row ranges,
-column letters, Color Palette and Base Color. The preview reuses C4Factory's deterministic
+and column letters. Select Color Palette and optional Base Color for each included material table
+in the selection controls above the mappings. These choices start blank on every review;
+Part List header defaults and spreadsheet palette columns are not automatically selected.
+Changing a palette clears its color, and the color picker lists only enabled colors from that
+palette. Accessories and explicitly skipped sections need neither choice.
+The preview reuses C4Factory's deterministic
 reader and validator. Check source units manually; no unit conversions or translations are
 invented. Missing required Arabic names and invalid quantities block those rows. The final
 action adds only selected valid rows and saves the draft. Existing populated rows are retained;

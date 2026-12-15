@@ -3,7 +3,7 @@ frappe.ui.form.on("AI Part List Analysis", {
 		if (["Queued", "Running"].includes(frm.doc.status)) frm.add_custom_button(__("Check Progress"), () => frm.reload_doc());
 		if (frm.doc.status !== "Ready") return;
 		frm.add_custom_button(__("Review Mapping and Rows"), async () => {
-			const api = "ai_agent.part_list_review.";
+			const api = "ai_agent.material_selection.";
 			const { message: data } = await frappe.call({ method: api + "review", args: { name: frm.doc.name }, freeze: true });
 			const esc = value => frappe.utils.escape_html(String(value ?? ""));
 			const tables = ["Skip", "panel_materials", "metal_material", "other_material", "accessorise_table"];
@@ -11,7 +11,7 @@ frappe.ui.form.on("AI Part List Analysis", {
 			const tableKeys = Object.fromEntries(Object.entries(tableTitles).map(([key, title]) => [title, key]));
 			const destination = row => tableKeys[row.table] || row.table;
 			const prefixes = { panel_materials: "panel", metal_material: "metal", other_material: "other" };
-			const labels = { part_name: "English name", part_name_ar: "Arabic name", requested_name: "Requested accessory name", qty: "Quantity", lenght: "Length", width: "Width", hight: "Height", thickness: "Thickness", note: "Notes", color_palette: "Palette column" };
+			const labels = { part_name: "English name", part_name_ar: "Arabic name", requested_name: "Requested accessory name", qty: "Quantity", lenght: "Length", width: "Width", hight: "Height", thickness: "Thickness", note: "Notes" };
 			const letter = index => index < 26 ? String.fromCharCode(65 + index) : String.fromCharCode(64 + Math.floor(index / 26)) + String.fromCharCode(65 + index % 26);
 			const columns = ["Skip", ...Array.from({ length: 60 }, (_, index) => letter(index))];
 			let config = data.config;
@@ -22,7 +22,7 @@ frappe.ui.form.on("AI Part List Analysis", {
 			mapping = new frappe.ui.Dialog({
 				title: __("Review AI Part List Mapping"), size: "extra-large",
 				fields: [
-					{ fieldtype: "HTML", options: `<p>${esc(config.warnings || "")}</p><p>${__("Confirm source units match Part List units; no automatic unit conversion is applied. Open each section row to edit column mappings, palette and Base Color. Missing Arabic names must be supplied in the workbook. Import adds rows and saves the draft; existing populated rows remain.")}</p>` },
+					{ fieldtype: "HTML", options: `<p>${esc(config.warnings || "")}</p><p>${__("Confirm source units match Part List units; no automatic unit conversion is applied. Select material palettes and colors below. Open each section row to edit column mappings. Missing Arabic names must be supplied in the workbook. Import adds rows and saves the draft; existing populated rows remain.")}</p>` },
 					{ fieldname: "sheet", fieldtype: "Select", label: __("Workbook sheet"), options: Object.keys(data.sheets), default: config.sheet, reqd: 1, onchange() {
 						const sheet = mapping?.get_value("sheet");
 						if (!sheet || sheet === config.sheet) return;
@@ -32,26 +32,31 @@ frappe.ui.form.on("AI Part List Analysis", {
 						mapping.fields_dict.sections.grid.refresh();
 					} },
 					{ fieldname: "source", fieldtype: "HTML", options: sample(config.sheet) },
-					{ fieldtype: "Section Break", label: __("Material palettes"), description: __("Choose palettes for included material tables before previewing. Accessories do not need a palette.") },
+					{ fieldtype: "Section Break", label: __("Select material palettes and colors"), description: __("Select a Color Palette for each included material table. Choose a Base Color when needed. Each import starts with blank choices. Accessories do not need a palette or color.") },
 					...Object.entries(prefixes).flatMap(([table, prefix], index) => [
 						...(index ? [{ fieldtype: "Column Break" }] : []),
-						{ fieldname: prefix + "_color_palette", fieldtype: "Link", options: "Color Palette", label: __(tableTitles[table]) + " — " + __("Color Palette"), default: data.defaults?.[prefix + "_color_palette"], onchange: () => mapping?.set_value(prefix + "_base_color", null) },
-						{ fieldname: prefix + "_base_color", fieldtype: "Link", options: "Material Color", label: __("Base Color"), default: data.defaults?.[prefix + "_base_color"], get_query: () => ({ filters: { palette: mapping?.get_value(prefix + "_color_palette") || "", disable: 0 } }) }
+						{ fieldname: prefix + "_color_palette", fieldtype: "Link", options: "Color Palette", label: __(tableTitles[table]) + " — " + __("Color Palette"), onchange: () => mapping?.set_value(prefix + "_base_color", null) },
+						{ fieldname: prefix + "_base_color", fieldtype: "Link", options: "Material Color", label: __("Base Color"), description: __("Choose an enabled color from the selected palette."), get_query: () => ({ filters: { palette: mapping?.get_value(prefix + "_color_palette") || "", disable: 0 } }) }
 					]),
+					{ fieldname: "material_errors", fieldtype: "HTML" },
 					{ fieldtype: "Section Break", label: __("Source sections and columns") },
 					{ fieldname: "sections", fieldtype: "Table", label: __("Sections and column mapping"), data: (config.sections || []).map(toRow), fields: [
 						{ fieldname: "label", fieldtype: "Data", label: __("Source section"), in_list_view: 1 },
 						{ fieldname: "table", fieldtype: "Select", options: tables.map(value => ({ value: tableTitles[value], label: __(tableTitles[value]) })), label: __("Destination"), in_list_view: 1, default: "Skip", reqd: 1 },
 						{ fieldname: "start_row", fieldtype: "Int", label: __("First data row"), in_list_view: 1 },
 						{ fieldname: "end_row", fieldtype: "Int", label: __("Last data row"), in_list_view: 1 },
-						{ fieldname: "color_palette", fieldtype: "Link", options: "Color Palette", label: __("Section Color Palette"), in_list_view: 1 },
-						{ fieldname: "base_color", fieldtype: "Link", options: "Material Color", label: __("Base Color"), description: __("Must belong to the selected palette and be enabled.") },
 						...Object.entries(labels).map(([field, label]) => ({ fieldname: "map_" + field, fieldtype: "Select", label: __(label) + " — " + __("Excel column"), options: columns, default: "Skip" }))
 					] }
 				],
 				primary_action_label: __("Preview Rows"),
 				async primary_action(values) {
-					const selected = { sheet: values.sheet, sections: (values.sections || []).map(row => ({ label: row.label, table: destination(row), start_row: row.start_row, end_row: row.end_row, color_palette: values[prefixes[destination(row)] + "_color_palette"] || row.color_palette, base_color: values[prefixes[destination(row)] + "_base_color"] || row.base_color, mapping: Object.fromEntries(Object.keys(labels).filter(field => row["map_" + field] && row["map_" + field] !== "Skip").map(field => [field, columns.indexOf(row["map_" + field]) - 1])) })) };
+					const selected = { sheet: values.sheet, sections: (values.sections || []).map(row => ({ label: row.label, table: destination(row), start_row: row.start_row, end_row: row.end_row, color_palette: values[prefixes[destination(row)] + "_color_palette"] || "", base_color: values[prefixes[destination(row)] + "_base_color"] || "", mapping: Object.fromEntries(Object.keys(labels).filter(field => row["map_" + field] && row["map_" + field] !== "Skip").map(field => [field, columns.indexOf(row["map_" + field]) - 1])) })) };
+					const missing = selected.sections.filter(section => prefixes[section.table] && !section.color_palette).map(section => __(tableTitles[section.table]));
+					mapping.fields_dict.material_errors.$wrapper.html(missing.length ? `<div class="alert alert-danger">${__("Select a Color Palette for:")} ${[...new Set(missing)].map(esc).join(", ")}</div>` : "");
+					if (missing.length) {
+						mapping.fields_dict.material_errors.$wrapper[0].scrollIntoView({ block: "center" });
+						return;
+					}
 					const { message: rows } = await frappe.call({ method: api + "preview", args: { name: frm.doc.name, config: selected }, freeze: true });
 					if (!rows.length) return frappe.msgprint(__("No data rows found. Review your ranges and mappings."));
 					mapping.hide();
