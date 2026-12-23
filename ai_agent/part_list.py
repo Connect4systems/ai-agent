@@ -162,16 +162,46 @@ def validate_config(config, book):
 	return config
 
 
+def mapping_error_message(error, stage):
+	"""Expose actionable categories without copying provider bodies or workbook data."""
+	response = getattr(error, "response", None)
+	status = getattr(response, "status_code", None)
+	if stage == "provider":
+		messages = {
+			400: "OpenAI rejected the mapping request (HTTP 400). Check model compatibility and request format.",
+			401: "OpenAI rejected the API key (HTTP 401). Update the key in AI Agent Settings.",
+			403: "OpenAI denied access (HTTP 403). Check project and model permissions.",
+			404: "OpenAI could not find the model or endpoint (HTTP 404). Check the configured model ID and access.",
+			429: "OpenAI quota or rate limit reached (HTTP 429). Check API billing, credits and usage limits, then retry.",
+		}
+		if status in messages:
+			return messages[status]
+		if isinstance(status, int) and status >= 500:
+			return "OpenAI service failed (HTTP 5xx). Try a new analysis later."
+		return "OpenAI request failed or timed out. Check server connectivity and try a new analysis."
+	return {
+		"access": "Mapping failed while checking Part List access. Check permissions and draft status.",
+		"workbook": "Workbook could not be read or changed after submission. Check the attachment and start a new analysis.",
+		"settings": "AI settings could not be loaded or cloud analysis is disabled. Check AI Agent Settings.",
+		"response": "OpenAI returned an incomplete or unreadable mapping. Try a new analysis.",
+		"validation": "AI mapping failed validation (sheet, row ranges or column mappings). Try a new analysis.",
+		"save": "Mapping was generated but could not be saved. Check analysis permissions and server logs.",
+	}.get(stage, "Mapping failed. Check AI settings and try a new analysis.")
+
+
 def analyze(analysis_name, user):
 	frappe.set_user(user)
 	doc = frappe.get_doc("AI Part List Analysis", analysis_name)
+	stage = "access"
 	try:
 		part_list(doc.part_list, write=True)
 		doc.db_set("status", "Running")
 		frappe.db.commit()
+		stage = "workbook"
 		book, digest = workbook(doc.part_list, doc.source_file)
 		if digest != doc.source_hash:
 			raise ValueError("Workbook changed")
+		stage = "settings"
 		settings = frappe.get_single("AI Agent Settings")
 		if not settings.enabled:
 			raise ValueError("Cloud analysis was disabled")
@@ -186,6 +216,7 @@ Never invent values, names, Arabic translations, palette names, units or missing
 Map written units faithfully; warn if dimensions need conversion or quantity formulas have missing cached values.
 Samples may omit rows: uncertain boundaries must be flagged for review. Maximum 20 sections. Unknown section types should be Skip.
 """
+		stage = "provider"
 		response = requests.post(
 			"https://api.openai.com/v1/responses",
 			headers={"Authorization": f"Bearer {settings.get_password('api_key')}"},
@@ -209,6 +240,7 @@ Samples may omit rows: uncertain boundaries must be flagged for review. Maximum 
 			timeout=240,
 		)
 		response.raise_for_status()
+		stage = "response"
 		result = response.json()
 		if result.get("status") != "completed":
 			raise ValueError("Incomplete mapping")
@@ -218,18 +250,21 @@ Samples may omit rows: uncertain boundaries must be flagged for review. Maximum 
 			for part in output.get("content", [])
 			if part.get("type") == "output_text"
 		)
-		config = validate_config(json.loads(text), book)
+		config = json.loads(text)
+		stage = "validation"
+		config = validate_config(config, book)
+		stage = "save"
 		doc.result_json = json.dumps(config, ensure_ascii=False)
 		doc.usage_json = json.dumps(result.get("usage", {}))
 		doc.status = "Ready"
 		doc.flags.ai_agent_write = True
 		doc.save()
-	except Exception:
+	except Exception as error:
 		frappe.db.rollback()
 		doc.db_set(
 			{
 				"status": "Failed",
-				"error_message": "Mapping failed. Verify AI settings and workbook format/limits, then try again.",
+				"error_message": mapping_error_message(error, stage),
 			}
 		)
 	frappe.db.commit()

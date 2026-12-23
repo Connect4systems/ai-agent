@@ -10,6 +10,48 @@ from test_quotation import frappe
 from ai_agent import part_list
 
 
+class MappingFailureTests(unittest.TestCase):
+	def test_provider_errors_do_not_expose_response_or_credentials(self):
+		for status in (400, 401, 403, 404, 429, 503):
+			with self.subTest(status=status):
+				error = RuntimeError("secret-key and private workbook contents")
+				error.response = types.SimpleNamespace(status_code=status)
+				message = part_list.mapping_error_message(error, "provider")
+				self.assertIn("HTTP", message)
+				self.assertNotIn("secret-key", message)
+				self.assertNotIn("private workbook", message)
+
+	def test_timeout_does_not_blame_workbook(self):
+		message = part_list.mapping_error_message(TimeoutError(), "provider")
+		self.assertIn("timed out", message)
+		self.assertNotIn("workbook", message)
+
+	def test_failed_job_saves_actionable_provider_error(self):
+		doc = Mock(part_list="PART-1", source_file="FILE-1", source_hash="digest")
+		error = RuntimeError("private provider response")
+		error.response = types.SimpleNamespace(status_code=429)
+		with (
+			patch.object(frappe, "set_user", create=True),
+			patch.object(frappe, "get_doc", return_value=doc, create=True),
+			patch.object(frappe, "get_single", return_value=Mock(enabled=True), create=True),
+			patch.object(frappe, "db", create=True),
+			patch.object(part_list, "part_list"),
+			patch.object(part_list, "workbook", return_value=({"Sheet": [["Panel"]]}, "digest")),
+			patch.object(part_list.requests, "post", side_effect=error, create=True),
+		):
+			part_list.analyze("ANALYSIS-1", "user@example.com")
+		values = doc.db_set.call_args.args[0]
+		self.assertEqual(values["status"], "Failed")
+		self.assertIn("429", values["error_message"])
+		self.assertIn("billing", values["error_message"])
+		self.assertNotIn("private provider response", values["error_message"])
+
+	def test_validation_failure_is_distinct_from_provider_failure(self):
+		message = part_list.mapping_error_message(ValueError("private cell"), "validation")
+		self.assertIn("validation", message)
+		self.assertNotIn("private cell", message)
+
+
 class MaterialSelectionTests(unittest.TestCase):
 	def test_color_is_optional_under_existing_part_list_rules(self):
 		from ai_agent.material_selection import validate_choices
